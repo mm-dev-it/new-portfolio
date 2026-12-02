@@ -9,10 +9,10 @@ const CONSENT_KEY = "mat-cookie-consent";
 // Su mobile il banner compare dopo l'hydration: un'anteprima corta evita che diventi
 // l'elemento LCP della pagina. Il resto si apre con "Leggi di più".
 const cookieTextPreview =
-  "Solo cookie tecnici, nessun tracciamento e nessun dato inviato a terzi.";
+  "Solo cookie tecnici e statistiche anonime: nessuna profilazione, nessun cookie di tracciamento.";
 
 const cookieTextMore =
-  "I cookie servono al funzionamento del sito e a memorizzare la tua scelta. Font e risorse sono serviti direttamente da questo sito. Non utilizziamo cookie di profilazione o marketing. Titolare: Matteo Malaspina";
+  "I cookie servono al funzionamento del sito e a memorizzare la tua scelta. Font e risorse sono serviti direttamente da questo sito. Le statistiche contano visite e clic in forma anonima (senza indirizzo IP né identificativi) su un database europeo. Non utilizziamo cookie di profilazione o marketing. Titolare: Matteo Malaspina";
 
 type MatCookieConsentProps = {
   waitForPreloader?: boolean;

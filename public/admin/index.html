@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Admin · Matteo Malaspina</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/icon.png">
+<style>
+  :root {
+    --bg: #050505; --card: #0f0f0f; --line: rgba(255,255,255,.08);
+    --text: #f5f5f5; --muted: #8f8f8f; --accent: #c8f542;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --display: Syne, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--mono); }
+  body { min-height: 100dvh; padding: 24px 16px 48px; }
+  h1, h2, h3, p { margin: 0; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0 28px; }
+  .brand { font-family: var(--display); font-weight: 800; font-size: 26px; letter-spacing: -.04em; }
+  .brand span { color: var(--accent); }
+  .muted { color: var(--muted); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+  button, .btn {
+    font: inherit; font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+    border: 1px solid var(--line); background: transparent; color: var(--text);
+    padding: 12px 18px; border-radius: 999px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: #050505; border-color: var(--accent); font-weight: 600; }
+  button[disabled] { opacity: .5; cursor: wait; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 10px 14px; }
+  .seg button.on { background: var(--accent); color: #050505; }
+
+  /* login */
+  .login { max-width: 380px; margin: 12vh auto 0; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 32px 28px; }
+  .login h1 { font-family: var(--display); font-size: 28px; letter-spacing: -.03em; margin-bottom: 6px; }
+  .login p { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+  label { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+  input { width: 100%; font: inherit; font-size: 15px; color: var(--text); background: #050505; border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; outline: none; }
+  input:focus { border-color: var(--accent); }
+  .login button { width: 100%; margin-top: 22px; padding: 14px; }
+  .error { color: #ff6b6b; font-size: 13px; margin-top: 14px; min-height: 1.2em; }
+
+  /* dashboard */
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; min-width: 0; }
+  .kpi .muted { margin-bottom: 10px; }
+  .kpi .n { font-family: var(--display); font-weight: 800; font-size: 40px; line-height: 1; letter-spacing: -.04em; }
+  .kpi .sub { color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .kpi .sub b { color: var(--accent); font-weight: 500; }
+  .row { display: grid; gap: 14px; grid-template-columns: 2fr 1fr; margin-top: 14px; }
+  .card h2 { font-family: var(--display); font-size: 18px; letter-spacing: -.02em; margin-bottom: 18px; }
+  .chart { width: 100%; height: 220px; display: block; }
+  .chart rect.v { fill: rgba(245,245,245,.14); }
+  .chart rect.c { fill: var(--accent); }
+  .chart text { fill: var(--muted); font-size: 10px; font-family: var(--mono); }
+  .legend { display: flex; gap: 18px; font-size: 11px; color: var(--muted); margin-top: 10px; letter-spacing: .1em; text-transform: uppercase; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 400; color: var(--muted); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding: 0 0 12px; }
+  td { padding: 11px 0; border-top: 1px solid var(--line); vertical-align: middle; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar { height: 4px; background: var(--accent); border-radius: 2px; margin-top: 6px; }
+  .empty { color: var(--muted); font-size: 13px; padding: 20px 0; }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .hidden { display: none !important; }
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+    .row { grid-template-columns: 1fr; }
+    .kpi .n { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">MM<span>.</span> <span class="muted" style="margin-left:10px">Admin</span></div>
+    <div id="user-area" class="hidden" style="display:flex;gap:10px;align-items:center">
+      <span id="user-email" class="muted"></span>
+      <button id="logout">Esci</button>
+    </div>
+  </header>
+
+  <!-- Login -->
+  <section id="login" class="login hidden">
+    <h1>Accesso</h1>
+    <p>Area riservata. Solo l'amministratore del sito.</p>
+    <form id="login-form" autocomplete="on">
+      <label for="email">Email</label>
+      <input id="email" type="email" required autocomplete="username">
+      <label for="password">Password</label>
+      <input id="password" type="password" required autocomplete="current-password">
+      <button class="primary" type="submit" id="login-btn">Entra</button>
+      <div class="error" id="login-error"></div>
+    </form>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="dash" class="hidden">
+    <div class="toolbar">
+      <div>
+        <h1 style="font-family:var(--display);font-size:28px;letter-spacing:-.03em">Statistiche studio</h1>
+        <p class="muted" style="margin-top:6px">studio.matteomalaspina.it · dati anonimi, nessun cookie</p>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="seg" id="range">
+          <button data-days="7">7 giorni</button>
+          <button data-days="30" class="on">30 giorni</button>
+          <button data-days="90">90 giorni</button>
+        </div>
+        <button id="reload">Aggiorna</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card kpi"><div class="muted">Visite</div><div class="n" id="k-views">–</div><div class="sub" id="k-views-sub"></div></div>
+      <div class="card kpi"><div class="muted">Clic</div><div class="n" id="k-clicks">–</div><div class="sub" id="k-clicks-sub"></div></div>
+      <div class="card kpi"><div class="muted">Clic per visita</div><div class="n" id="k-ctr">–</div><div class="sub">quante volte si clicca in media</div></div>
+      <div class="card kpi"><div class="muted">Oggi</div><div class="n" id="k-today">–</div><div class="sub" id="k-today-sub"></div></div>
+    </div>
+
+    <div class="row">
+      <div class="card">
+        <h2>Andamento giornaliero</h2>
+        <svg class="chart" id="chart" viewBox="0 0 800 220" preserveAspectRatio="none" aria-label="Visite e clic per giorno"></svg>
+        <div class="legend"><span><i style="background:rgba(245,245,245,.14)"></i>Visite</span><span><i style="background:var(--accent)"></i>Clic</span></div>
+      </div>
+      <div class="card">
+        <h2>Dispositivi</h2>
+        <table><tbody id="devices"></tbody></table>
+        <h2 style="margin-top:26px">Provenienza</h2>
+        <table><tbody id="refs"></tbody></table>
+      </div>
+    </div>
+
+    <div class="row" style="grid-template-columns:1fr">
+      <div class="card">
+        <h2>Clic per link</h2>
+        <table>
+          <thead><tr><th>Link</th><th style="text-align:right">Clic</th><th style="text-align:right">% visite</th></tr></thead>
+          <tbody id="links"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var client = supabase.createClient(
+    "https://urjjmtvbczaccmoluzmk.supabase.co",
+    "sb_publishable_UTxyaKvZnmz2OWM_mDxx4w_nJDL0o0B"
+  );
+
+  var $ = function (id) { return document.getElementById(id); };
+  var days = 30;
+
+  function show(id, on) { $(id).classList.toggle("hidden", !on); }
+
+  // ---------- Auth ----------
+  async function refreshSession() {
+    var res = await client.auth.getSession();
+    var session = res.data.session;
+    show("login", !session);
+    show("dash", !!session);
+    show("user-area", !!session);
+    if (session) {
+      $("user-email").textContent = session.user.email;
+      load();
+    }
+  }
+
+  $("login-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    $("login-error").textContent = "";
+    $("login-btn").disabled = true;
+    var res = await client.auth.signInWithPassword({
+      email: $("email").value.trim(),
+      password: $("password").value,
+    });
+    $("login-btn").disabled = false;
+    if (res.error) {
+      $("login-error").textContent = "Credenziali non valide.";
+      return;
+    }
+    refreshSession();
+  });
+
+  $("logout").addEventListener("click", async function () {
+    await client.auth.signOut();
+    refreshSession();
+  });
+
+  $("reload").addEventListener("click", load);
+  $("range").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-days]");
+    if (!b) return;
+    days = parseInt(b.dataset.days, 10);
+    Array.prototype.forEach.call($("range").children, function (x) { x.classList.toggle("on", x === b); });
+    load();
+  });
+
+  // ---------- Dati ----------
+  function dayKey(d) { return d.toISOString().slice(0, 10); }
+  function fmt(n) { return n.toLocaleString("it-IT"); }
+  function pct(a, b) { return b ? Math.round((a / b) * 100) + "%" : "–"; }
+
+  async function load() {
+    var since = new Date();
+    since.setDate(since.getDate() - (days - 1));
+    since.setHours(0, 0, 0, 0);
+
+    var rows = [];
+    var from = 0, page = 1000;
+    while (true) {
+      var res = await client
+        .from("events")
+        .select("created_at,type,label,ref,device")
+        .gte("created_at", since.toISOString())
+        .neq("label", "keepalive")
+        .order("created_at", { ascending: false })
+        .range(from, from + page - 1);
+      if (res.error) { alert("Errore lettura dati: " + res.error.message); return; }
+      rows = rows.concat(res.data);
+      if (res.data.length < page) break;
+      from += page;
+    }
+    render(rows, since);
+  }
+
+  function render(rows, since) {
+    var views = rows.filter(function (r) { return r.type === "view"; });
+    var clicks = rows.filter(function (r) { return r.type === "click"; });
+    var today = dayKey(new Date());
+    var todayViews = views.filter(function (r) { return r.created_at.slice(0, 10) === today; }).length;
+    var todayClicks = clicks.filter(function (r) { return r.created_at.slice(0, 10) === today; }).length;
+
+    $("k-views").textContent = fmt(views.length);
+    $("k-views-sub").innerHTML = "ultimi <b>" + days + "</b> giorni";
+    $("k-clicks").textContent = fmt(clicks.length);
+    $("k-clicks-sub").innerHTML = "<b>" + pct(clicks.length, views.length) + "</b> delle visite";
+    $("k-ctr").textContent = views.length ? (clicks.length / views.length).toFixed(2) : "–";
+    $("k-today").textContent = fmt(todayViews);
+    $("k-today-sub").innerHTML = "visite · <b>" + fmt(todayClicks) + "</b> clic";
+
+    // per giorno
+    var byDay = {};
+    for (var i = 0; i < days; i++) {
+      var d = new Date(since); d.setDate(d.getDate() + i);
+      byDay[dayKey(d)] = { v: 0, c: 0 };
+    }
+    rows.forEach(function (r) {
+      var k = r.created_at.slice(0, 10);
+      if (!byDay[k]) return;
+      if (r.type === "view") byDay[k].v++; else byDay[k].c++;
+    });
+    drawChart(Object.keys(byDay).map(function (k) { return { day: k, v: byDay[k].v, c: byDay[k].c }; }));
+
+    // dispositivi
+    var dev = {};
+    views.forEach(function (r) { var k = r.device || "n/d"; dev[k] = (dev[k] || 0) + 1; });
+    fillTable("devices", Object.keys(dev).sort(function (a, b) { return dev[b] - dev[a]; }).map(function (k) {
+      return [k === "mobile" ? "Mobile" : k === "desktop" ? "Desktop" : k, dev[k], views.length];
+    }), "Nessuna visita nel periodo");
+
+    // provenienza
+    var refs = {};
+    views.forEach(function (r) { var k = r.ref || "diretto / app"; refs[k] = (refs[k] || 0) + 1; });
+    fillTable("refs", Object.keys(refs).sort(function (a, b) { return refs[b] - refs[a]; }).slice(0, 8).map(function (k) {
+      return [k, refs[k], views.length];
+    }), "Nessuna visita nel periodo");
+
+    // link
+    var links = {};
+    clicks.forEach(function (r) { links[r.label] = (links[r.label] || 0) + 1; });
+    var keys = Object.keys(links).sort(function (a, b) { return links[b] - links[a]; });
+    var tb = $("links");
+    tb.innerHTML = "";
+    if (!keys.length) { tb.innerHTML = '<tr><td colspan="3" class="empty">Nessun clic nel periodo</td></tr>'; }
+    var max = keys.length ? links[keys[0]] : 1;
+    keys.forEach(function (k) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(k) + '<div class="bar" style="width:' + Math.round((links[k] / max) * 100) + '%"></div></td>' +
+        '<td class="num">' + fmt(links[k]) + '</td><td class="num">' + pct(links[k], views.length) + "</td>";
+      tb.appendChild(tr);
+    });
+  }
+
+  function fillTable(id, data, emptyText) {
+    var tb = $(id);
+    tb.innerHTML = "";
+    if (!data.length) { tb.innerHTML = '<tr><td class="empty">' + emptyText + "</td></tr>"; return; }
+    data.forEach(function (r) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(r[0]) + '</td><td class="num">' + fmt(r[1]) + ' <span class="muted" style="letter-spacing:0;text-transform:none">· ' + pct(r[1], r[2]) + "</span></td>";
+      tb.appendChild(tr);
+    });
+  }
+
+  function drawChart(data) {
+    var svg = $("chart");
+    var W = 800, H = 220, padB = 24, padT = 10;
+    var max = Math.max(1, Math.max.apply(null, data.map(function (d) { return Math.max(d.v, d.c); })));
+    var n = data.length, slot = W / n, bw = Math.max(2, slot * 0.34);
+    var out = "";
+    data.forEach(function (d, i) {
+      var x = i * slot + slot * 0.12;
+      var hv = ((H - padB - padT) * d.v) / max, hc = ((H - padB - padT) * d.c) / max;
+      out += '<rect class="v" x="' + x + '" y="' + (H - padB - hv) + '" width="' + bw + '" height="' + hv + '" rx="2"><title>' + d.day + ": " + d.v + " visite</title></rect>";
+      out += '<rect class="c" x="' + (x + bw + 2) + '" y="' + (H - padB - hc) + '" width="' + bw + '" height="' + hc + '" rx="2"><title>' + d.day + ": " + d.c + " clic</title></rect>";
+      var every = n > 40 ? 10 : n > 10 ? 5 : 1;
+      if (i % every === 0 || i === n - 1) {
+        out += '<text x="' + (x + bw) + '" y="' + (H - 6) + '" text-anchor="middle">' + d.day.slice(5).replace("-", "/") + "</text>";
+      }
+    });
+    svg.innerHTML = out;
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  client.auth.onAuthStateChange(function () { /* la sessione viene riletta a ogni azione */ });
+  refreshSession();
+})();
+</script>
+</body>
+</html>
