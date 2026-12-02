@@ -289,7 +289,12 @@
   });
 
   // ---------- Dati ----------
-  function dayKey(d) { return d.toISOString().slice(0, 10); }
+  // Chiave giorno in ora locale (non UTC): così "oggi" coincide con la giornata italiana
+  function dayKey(d) {
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  }
+  function rowDay(r) { return dayKey(new Date(r.created_at)); }
   function fmt(n) { return n.toLocaleString("it-IT"); }
   function pct(a, b) { return b ? Math.round((a / b) * 100) + "%" : "–"; }
 
@@ -320,8 +325,8 @@
     var views = rows.filter(function (r) { return r.type === "view"; });
     var clicks = rows.filter(function (r) { return r.type === "click"; });
     var today = dayKey(new Date());
-    var todayViews = views.filter(function (r) { return r.created_at.slice(0, 10) === today; }).length;
-    var todayClicks = clicks.filter(function (r) { return r.created_at.slice(0, 10) === today; }).length;
+    var todayViews = views.filter(function (r) { return rowDay(r) === today; }).length;
+    var todayClicks = clicks.filter(function (r) { return rowDay(r) === today; }).length;
 
     $("k-views").textContent = fmt(views.length);
     $("k-views-sub").innerHTML = "ultimi <b>" + days + "</b> giorni";
@@ -338,7 +343,7 @@
       byDay[dayKey(d)] = { v: 0, c: 0 };
     }
     rows.forEach(function (r) {
-      var k = r.created_at.slice(0, 10);
+      var k = rowDay(r);
       if (!byDay[k]) return;
       if (r.type === "view") byDay[k].v++; else byDay[k].c++;
     });
