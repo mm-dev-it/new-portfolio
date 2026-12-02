@@ -4,9 +4,25 @@ on:
   push:
     branches:
       - main
+  schedule:
+    # ogni lunedì alle 06:00 UTC: tiene attivo il progetto Supabase gratuito (pausa dopo 7 giorni senza richieste)
+    - cron: "0 6 * * 1"
 
 jobs:
+  keep-supabase-awake:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase (chiave pubblica, solo inserimento)
+        run: |
+          curl -sf -o /dev/null -X POST "https://urjjmtvbczaccmoluzmk.supabase.co/rest/v1/events" \
+            -H "apikey: sb_publishable_UTxyaKvZnmz2OWM_mDxx4w_nJDL0o0B" \
+            -H "Authorization: Bearer sb_publishable_UTxyaKvZnmz2OWM_mDxx4w_nJDL0o0B" \
+            -H "Content-Type: application/json" -H "Prefer: return=minimal" \
+            -d '{"type":"view","label":"keepalive","device":"desktop"}'
+
   build-and-deploy:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
 
     steps:
