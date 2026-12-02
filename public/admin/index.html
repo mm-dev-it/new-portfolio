@@ -54,7 +54,7 @@
   .row { display: grid; gap: 14px; grid-template-columns: 2fr 1fr; margin-top: 14px; }
   .card h2 { font-family: var(--display); font-size: 18px; letter-spacing: -.02em; margin-bottom: 18px; }
   .chart { width: 100%; height: 220px; display: block; }
-  .chart rect.v { fill: rgba(245,245,245,.14); }
+  .chart rect.v { fill: rgba(245,245,245,.3); }
   .chart rect.c { fill: var(--accent); }
   .chart text { fill: var(--muted); font-size: 10px; font-family: var(--mono); }
   .legend { display: flex; gap: 18px; font-size: 11px; color: var(--muted); margin-top: 10px; letter-spacing: .1em; text-transform: uppercase; }
@@ -98,6 +98,33 @@
     </form>
   </section>
 
+  <!-- 2FA: attivazione (prima volta) -->
+  <section id="mfa-enroll" class="login hidden">
+    <h1>Attiva la 2FA</h1>
+    <p>Inquadra il QR con Google Authenticator (o un'app simile), poi inserisci il codice a 6 cifre.</p>
+    <div style="background:#fff;border-radius:12px;padding:10px;width:200px;margin:0 auto 10px"><img id="mfa-qr" alt="QR code 2FA" style="display:block;width:180px;height:180px"></div>
+    <p class="muted" style="text-transform:none;letter-spacing:0;font-size:11px;word-break:break-all">Chiave manuale: <span id="mfa-secret"></span></p>
+    <form id="mfa-enroll-form">
+      <label for="mfa-enroll-code">Codice</label>
+      <input id="mfa-enroll-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code">
+      <button class="primary" type="submit">Conferma e attiva</button>
+      <div class="error" id="mfa-enroll-error"></div>
+    </form>
+  </section>
+
+  <!-- 2FA: verifica a ogni accesso -->
+  <section id="mfa-verify" class="login hidden">
+    <h1>Codice 2FA</h1>
+    <p>Inserisci il codice a 6 cifre dell'app authenticator.</p>
+    <form id="mfa-verify-form">
+      <label for="mfa-verify-code">Codice</label>
+      <input id="mfa-verify-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" autofocus>
+      <button class="primary" type="submit">Verifica</button>
+      <div class="error" id="mfa-verify-error"></div>
+    </form>
+    <button id="mfa-cancel" style="width:100%;margin-top:10px">Annulla</button>
+  </section>
+
   <!-- Dashboard -->
   <section id="dash" class="hidden">
     <div class="toolbar">
@@ -126,7 +153,7 @@
       <div class="card">
         <h2>Andamento giornaliero</h2>
         <svg class="chart" id="chart" viewBox="0 0 800 220" preserveAspectRatio="none" aria-label="Visite e clic per giorno"></svg>
-        <div class="legend"><span><i style="background:rgba(245,245,245,.14)"></i>Visite</span><span><i style="background:var(--accent)"></i>Clic</span></div>
+        <div class="legend"><span><i style="background:rgba(245,245,245,.3)"></i>Visite</span><span><i style="background:var(--accent)"></i>Clic</span></div>
       </div>
       <div class="card">
         <h2>Dispositivi</h2>
@@ -163,17 +190,73 @@
   function show(id, on) { $(id).classList.toggle("hidden", !on); }
 
   // ---------- Auth ----------
+  var screens = ["login", "mfa-enroll", "mfa-verify", "dash"];
+  function screen(name) {
+    screens.forEach(function (s) { show(s, s === name); });
+    show("user-area", name !== "login");
+  }
+
+  var enrollFactorId = null;
+
   async function refreshSession() {
     var res = await client.auth.getSession();
     var session = res.data.session;
-    show("login", !session);
-    show("dash", !!session);
-    show("user-area", !!session);
-    if (session) {
-      $("user-email").textContent = session.user.email;
-      load();
+    if (!session) { screen("login"); return; }
+    $("user-email").textContent = session.user.email;
+
+    // 2FA obbligatoria: senza fattore attivo si passa dall'attivazione,
+    // con fattore attivo ma sessione non verificata si chiede il codice.
+    var aal = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal.error) { screen("login"); return; }
+    if (aal.data.currentLevel === "aal2") { screen("dash"); load(); return; }
+
+    var factors = await client.auth.mfa.listFactors();
+    var totp = factors.data ? factors.data.totp : [];
+    if (totp.length) { screen("mfa-verify"); $("mfa-verify-code").focus(); return; }
+
+    // pulizia di eventuali tentativi di attivazione non conclusi
+    var all = factors.data ? factors.data.all : [];
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].status !== "verified") await client.auth.mfa.unenroll({ factorId: all[i].id });
     }
+    var enr = await client.auth.mfa.enroll({ factorType: "totp", friendlyName: "Authenticator" });
+    if (enr.error) { $("login-error").textContent = "Errore 2FA: " + enr.error.message; screen("login"); return; }
+    enrollFactorId = enr.data.id;
+    $("mfa-qr").src = enr.data.totp.qr_code;
+    $("mfa-secret").textContent = enr.data.totp.secret;
+    screen("mfa-enroll");
   }
+
+  async function verifyCode(factorId, code, errId) {
+    $(errId).textContent = "";
+    var res = await client.auth.mfa.challengeAndVerify({ factorId: factorId, code: code });
+    if (res.error) { $(errId).textContent = "Codice non valido, riprova."; return false; }
+    return true;
+  }
+
+  $("mfa-enroll-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    if (await verifyCode(enrollFactorId, $("mfa-enroll-code").value.trim(), "mfa-enroll-error")) {
+      $("mfa-enroll-code").value = "";
+      refreshSession();
+    }
+  });
+
+  $("mfa-verify-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var factors = await client.auth.mfa.listFactors();
+    var f = factors.data && factors.data.totp[0];
+    if (!f) { refreshSession(); return; }
+    if (await verifyCode(f.id, $("mfa-verify-code").value.trim(), "mfa-verify-error")) {
+      $("mfa-verify-code").value = "";
+      refreshSession();
+    }
+  });
+
+  $("mfa-cancel").addEventListener("click", async function () {
+    await client.auth.signOut();
+    refreshSession();
+  });
 
   $("login-form").addEventListener("submit", async function (e) {
     e.preventDefault();
@@ -306,10 +389,11 @@
     var svg = $("chart");
     var W = 800, H = 220, padB = 24, padT = 10;
     var max = Math.max(1, Math.max.apply(null, data.map(function (d) { return Math.max(d.v, d.c); })));
-    var n = data.length, slot = W / n, bw = Math.max(2, slot * 0.34);
+    var padX = 12;
+    var n = data.length, slot = (W - padX * 2) / n, bw = Math.max(2, slot * 0.34);
     var out = "";
     data.forEach(function (d, i) {
-      var x = i * slot + slot * 0.12;
+      var x = padX + i * slot + slot * 0.12;
       var hv = ((H - padB - padT) * d.v) / max, hc = ((H - padB - padT) * d.c) / max;
       out += '<rect class="v" x="' + x + '" y="' + (H - padB - hv) + '" width="' + bw + '" height="' + hv + '" rx="2"><title>' + d.day + ": " + d.v + " visite</title></rect>";
       out += '<rect class="c" x="' + (x + bw + 2) + '" y="' + (H - padB - hc) + '" width="' + bw + '" height="' + hc + '" rx="2"><title>' + d.day + ": " + d.c + " clic</title></rect>";
